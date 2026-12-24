@@ -30,6 +30,7 @@ jobs:
           timeout 120 $GODOT --headless --path . res://tests/smoke.tscn 2>&1 | tee test.log
           ! grep -E "SCRIPT ERROR|Parse Error" test.log
             - name: Export Web
+        - name : Export Web
         run: |
           mkdir -p export/web
           $GODOT --headless --path . --export-release Web export/web/index.html
