@@ -1,1 +1,47 @@
-
+name: Uji dan deploy Web
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+env:
+  V: "4.3"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pasang Godot dan template
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$V-stable
+          wget -q $base/Godot_v$V-stable_linux.x86_64.zip $base/Godot_v$V-stable_export_templates.tpz
+          unzip -q Godot_v$V-stable_linux.x86_64.zip -d $RUNNER_TEMP
+          mkdir -p ~/.local/share/godot/export_templates/$V.stable
+          unzip -q -j Godot_v$V-stable_export_templates.tpz -d ~/.local/share/godot/export_templates/$V.stable
+          rm *.zip *.tpz
+          echo "GODOT=$RUNNER_TEMP/Godot_v$V-stable_linux.x86_64" >> $GITHUB_ENV
+      - name: Uji
+        run: |
+          $GODOT --headless --path . --import
+          set -o pipefail
+          timeout 120 $GODOT --headless --path . res://tests/smoke.tscn 2>&1 | tee test.log
+          ! grep -E "SCRIPT ERROR|Parse Error" test.log
+      - name: Export Web
+        run: |
+          $GODOT --headless --path . --export-release Web export/web/index.html
+          test -f export/web/index.html && test -f export/web/index.wasm
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: export/web
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
